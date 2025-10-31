@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <a href="/" style="text-decoration: none; color: #3498db; float: right;">&larr; Back to Uploader</a>
+        <h1>Analytics Dashboard</h1>
+
+        <div class="card">
+            <h2>Popular Topics</h2>
+            <div id="popular-topics-loading" class="status">Loading...</div>
+            <table id="popular-topics-table">
+                <thead>
+                    <tr>
+                        <th>Query Text</th>
+                        <th>Count</th>
+                    </tr>
+                </thead>
+                <tbody id="popular-topics-body">
+                    </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>Recent Query History</h2>
+            <div id="history-loading" class="status">Loading...</div>
+            <div id="history-list">
+                </div>
+        </div>
+    </div>
+    <script src="/static/analytics.js"></script>
+</body>
+</html>

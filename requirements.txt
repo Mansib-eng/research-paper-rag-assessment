@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+pymongo
+qdrant-client
+sentence-transformers
+pymupdf  # This is for reading PDFs, it's faster than pypdf
+python-dotenv
+pytest-env
+pytest
+httpx     # For making API calls to our LLM
+ollama    # If you choose to use Ollama locally
+python-multipart

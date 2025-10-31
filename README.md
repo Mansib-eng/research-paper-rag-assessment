@@ -1,413 +1,248 @@
-# 🎓 Research Paper Assistant - RAG System Assessment
 
-## 🎯 Objective
-Build a production-ready RAG (Retrieval-Augmented Generation) service that helps researchers efficiently query and understand academic papers.
+# Research Paper Assistant RAG System
 
-## 💡 The Problem
-Researchers waste hours reading through multiple papers to find:
-- Specific methodologies and approaches
-- Key findings and results
-- Dataset information and benchmarks
-- Comparative analysis across papers
-- Citations and references
+This project is a Retrieval-Augmented Generation (RAG) service built with FastAPI. It allows users to upload PDF research papers, stores their content in a vector database (Qdrant) and metadata in MongoDB, and provides an API to ask natural language questions about the ingested documents.
 
-**Your mission**: Build an intelligent assistant that does this in seconds.
-
----
-
-## 🛠️ Required Tech Stack
-
-| Component | Technology | Why |
-|-----------|-----------|-----|
-| **Vector DB** | Qdrant | Fast similarity search |
-| **Database** | PostgreSQL/MySQL/MongoDB | Metadata & query history |
-| **LLM** | Ollama OR DeepSeek | Answer generation |
-| **Embeddings** | sentence-transformers | Text vectorization |
-| **Backend** | Python + FastAPI/Flask Or Any Other Language | API service |
-
----
-
-## 📋 Features to Implement
-
-### ✅ Must-Have Features
-
-#### 1. Document Ingestion System
-```python
-POST /api/papers/upload
-```
-- Accept PDF research papers
-- Extract text with section awareness (Abstract, Intro, Methods, Results, Conclusion)
-- Intelligent chunking (preserve semantic context)
-- Generate embeddings
-- Store vectors in Qdrant with metadata
-- Save paper info in database
-
-**Expected Behavior**:
-- Handle multi-page PDFs
-- Extract author names, title, year
-- Store page numbers for citations
-- Process 5 papers in < 2 minutes
-
-#### 2. Intelligent Query System
-```python
-POST /api/query
-{
-  "question": "What methodology was used in the transformer paper?",
-  "top_k": 5,
-  "paper_ids": [1, 3]  // optional: limit to specific papers
-}
-```
-
-**Response Format**:
-```json
-{
-  "answer": "The transformer paper uses a self-attention mechanism...",
-  "citations": [
-    {
-      "paper_title": "Attention is All You Need",
-      "section": "Methodology",
-      "page": 3,
-      "relevance_score": 0.89
-    }
-  ],
-  "sources_used": ["paper3_nlp_transformers.pdf"],
-  "confidence": 0.85
-}
-```
-
-#### 3. Paper Management
-```python
-GET    /api/papers              # List all papers
-GET    /api/papers/{id}         # Get paper details
-DELETE /api/papers/{id}         # Remove paper + vectors
-GET    /api/papers/{id}/stats   # View/download stats
-```
-
-#### 4. Query History & Analytics
-```python
-GET /api/queries/history         # Recent queries
-GET /api/analytics/popular       # Most queried topics
-```
-
-Store:
-- Query text
-- Papers referenced
-- Response time
-- User satisfaction (optional rating)
+The system features:
+* **Simple Web UI:** A user-friendly interface for uploading papers and asking questions.
+* **Analytics Dashboard:** A separate page to view query history and popular topics.
+* **Full API:** A complete set of API endpoints for management, querying, and analytics.
+* **Containerized:** The entire application stack (API, Vector DB, Metadata DB) can be run with a single Docker Compose command.
 
 ---
 
 ## 🏗️ System Architecture
 
-```
-┌─────────────┐
-│   Client    │
-└──────┬──────┘
-       │
-       ▼
-┌─────────────────────────────────┐
-│      FastAPI Application        │
-│  ┌───────────────────────────┐  │
-│  │   Document Processor      │  │
-│  │  - PDF extraction         │  │
-│  │  - Chunking strategy      │  │
-│  │  - Embedding generation   │  │
-│  └───────────────────────────┘  │
-│                                  │
-│  ┌───────────────────────────┐  │
-│  │   RAG Pipeline            │  │
-│  │  - Query understanding    │  │
-│  │  - Vector retrieval       │  │
-│  │  - Context assembly       │  │
-│  │  - LLM generation         │  │
-│  └───────────────────────────┘  │
-└────┬──────────────────┬─────────┘
-     │                  │
-     ▼                  ▼
-┌─────────┐      ┌──────────────┐
-│ Qdrant  │      │ PostgreSQL/  │
-│ Vector  │      │ MySQL        │
-│ Store   │      │ (Metadata)   │
-└─────────┘      └──────────────┘
-     │
-     ▼
-┌─────────────┐
-│ Ollama/     │
-│ DeepSeek    │
-│ (LLM)       │
-└─────────────┘
-```
+The system follows a standard RAG pattern, separating concerns into distinct services:
 
+1.  **Client:** The simple Web UI (or any HTTP client like the `/docs` UI or `curl`) that sends requests to the API.
+2.  **FastAPI Backend:** The central application that handles all API logic.
+    * **API Routes (`routes.py`):** Defines all endpoints.
+    * **Document Processor (`pdf_processor.py`):** Uses PyMuPDF to extract text and section data from uploaded PDFs.
+    * **Embedding Service (`embedding_service.py`):** Uses Sentence Transformers to convert text chunks into vector embeddings.
+    * **RAG Pipeline (`rag_pipeline.py`):** Orchestrates the query process:
+        1.  Embeds the user's question.
+        2.  Searches **Qdrant** for relevant text chunks.
+        3.  Constructs a prompt with the question and retrieved context.
+        4.  Sends the prompt to an LLM (Ollama or DeepSeek).
+        5.  Saves the query results to **MongoDB**.
+3.  **Qdrant (Vector DB):** Stores the vector embeddings of all text chunks for fast similarity search.
+4.  **MongoDB (Metadata DB):** Stores paper metadata (title, authors, etc.) and the query history.
+5.  **LLM (Ollama/DeepSeek):** The language model that generates the final answer based on the provided context.
+
+```mermaid
+graph LR
+    subgraph User
+        A[Client / Web UI]
+    end
+
+    subgraph "FastAPI Backend (Container)"
+        B(API Endpoints)
+        C[Document Processor]
+        D[Embedding Service]
+        G[RAG Pipeline]
+        
+        B -- /api/papers/upload --> C
+        B -- /api/query --> G
+        B -- /api/papers/... --> F(MongoDB)
+        B -- /api/queries/... --> F
+    end
+
+    subgraph "Data Stores (Docker Containers)"
+        E(Qdrant DB - Vectors)
+        F(MongoDB - Metadata & History)
+    end
+    
+    subgraph "AI Services"
+        H(LLM Service: Ollama or DeepSeek)
+    end
+
+    %% --- Data Flows ---
+    C -- Extracted Text --> D
+    D -- Embeddings --> E
+    C -- Metadata --> F
+    
+    G -- Embed Query --> D
+    G -- Search --> E
+    G -- Get Context Chunks --> E
+    G -- Build Prompt --> H
+    H -- Generated Answer --> G
+    G -- Save --> F
+    G -- Final Response --> B
+    A -- HTTP Request --> B
+```
+  
 ---
+## 🛠️ Setup Instructions
 
-## 📊 Test Dataset
+**Prerequisites**
 
-**5 Sample Papers Provided** (in `sample_papers/` directory):
+- Python 3.10+ (Only needed for local testing)
 
-1. `paper1_machine_learning.pdf` - Classic ML algorithms
-2. `paper2_neural_networks.pdf` - Deep learning architectures
-3. `paper3_nlp_transformers.pdf` - Transformer models
-4. `paper4_computer_vision.pdf` - CNN and vision models
-5. `paper5_reinforcement_learning.pdf` - RL algorithms
+  
 
-**20 Test Queries** provided in `test_queries.json` covering:
-- Single-paper queries (easy)
-- Multi-paper comparisons (medium)
-- Abstract concept queries (hard)
+- Docker Desktop: Must be installed and running.
 
----
+  
 
-## 🚀 Getting Started
+- Ollama (Optional): If you plan to use a local LLM. Download here.
 
-### Prerequisites
-```bash
-# Python 3.10+
-python --version
+  
 
-# Docker (for Qdrant)
-docker --version
+### Step 1: Clone the Repository
 
-# Ollama (if using local LLM)
-curl https://ollama.ai/install.sh | sh
 ```
-
-### Quick Setup
-
-1. **Fork this repository**
-   ```bash
-   # Click "Fork" button on GitHub
-   ```
-
-2. **Clone your fork**
-   ```bash
-   git clone https://github.com/YOUR_USERNAME/research-paper-rag-assessment.git
-   cd research-paper-rag-assessment
-   ```
-
-3. **Create working branch**
-   ```bash
-   git checkout -b submission/YOUR_NAME
-   ```
-
-4. **Set up environment**
-   ```bash
-   # Start Qdrant
-   docker run -p 6333:6333 qdrant/qdrant
-   
-   # Install Ollama and pull model
-   ollama pull llama3
-   # OR set up DeepSeek API key
-   
-   # Create Python virtual environment
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-
-5. **Start building!** 🎉
-
----
-
-## 📦 Submission Requirements
-
-### Your Repo Structure Should Look Like:
-```
-your-fork/
-├── src/
-│   ├── main.py                 # FastAPI app
-│   ├── models/                 # Data models
-│   ├── services/
-│   │   ├── pdf_processor.py
-│   │   ├── embedding_service.py
-│   │   ├── qdrant_client.py
-│   │   └── rag_pipeline.py
-│   ├── api/
-│   │   └── routes.py
-│   └── config.py
-├── tests/                      # Unit tests (bonus)
-├── requirements.txt
-├── .env.example
-├── docker-compose.yml          # (optional)
-├── README.md                   # YOUR documentation
-├── APPROACH.md                 # Design decisions
-└── architecture.png            # System diagram
+git clone [https://github.com/YOUR_USERNAME/research-paper-rag.git](https://github.com/YOUR_USERNAME/research-paper-rag.git)
+cd research-paper-rag
 ```
 
-### Must Include:
+### Step 2: Create Environment File
 
-1. **README.md** with:
-   - Clear setup instructions (step-by-step)
-   - How to run the application
-   - API endpoint documentation
-   - Example curl commands or Postman collection
-   - Architecture explanation
+Make a copy of the example `.env` file.
+```
+# On Windows
+copy .env.example .env
 
-2. **APPROACH.md** explaining:
-   - Chunking strategy and why
-   - Embedding model choice
-   - Prompt engineering approach
-   - Database schema design
-   - Trade-offs and limitations
+# On macOS/Linux
+cp .env.example .env
+```
+### Step 3: Configure Environment File
 
-3. **Working Code** that:
-   - Processes all 5 sample papers
-   - Answers test queries accurately
-   - Includes error handling
-   - Has proper logging
+Open the new `.env` file and fill in your details. **You must use the Docker service names** (e.g., `mongo_rag`, `qdrant_rag`) as shown below.
+```
+# --- THIS FILE IS FOR DOCKER-COMPOSE ---
 
-4. **Configuration**:
-   - `.env.example` (no secrets!)
-   - `requirements.txt` (complete)
+# Database URLs (Use service names, not localhost)
+MONGO_URI="mongodb://mongo_rag:27017/"
+QDRANT_URL="http://qdrant_rag:6333"
+
+# Embedding Model
+EMBEDDING_MODEL_NAME="all-MiniLM-L6-v2"
+
+# --- CHOOSE ONE LLM OPTION ---
+
+# Option 1: Local Ollama (Free, but needs powerful PC)
+# LLM_PROVIDER="ollama"
+# OLLAMA_API_BASE="http://localhost:11434"
+# OLLAMA_MODEL="tinyllama" # or phi, gemma:2b
+
+# Option 2: DeepSeek API (Reliable, has costs)
+LLM_PROVIDER="deepseek"
+DEEPSEEK_API_KEY="YOUR_API_KEY_HERE"
+DEEPSEEK_API_BASE="https://api.deepseek.com"
+```
+**Note on Ollama:** `OLLAMA_API_BASE` uses `localhost` because the Ollama service runs on your host machine, not inside the Docker network.
+
+### Step 4: Prepare Local LLM (If using Ollama)
+
+If you set `LLM_PROVIDER="ollama"`, you must pull the model.
+
+1.  Make sure Ollama is installed and running.
+    
+2.  In a separate terminal, pull the model specified in your `.env`:
+```
+ollama pull tinyllama
+```
+---
+## ▶️ How to Run the Application
+
+With Docker Desktop running, you only need one command to run the entire application.
+
+### Start the Application:
+
+From the project's root directory, run:
+```
+docker-compose up --build
+```
+-   `--build` is only needed the first time or after you change code (e.g., in `src/` or `frontend/`).
+    
+-   To start the app without rebuilding, just use: `docker-compose up`
+    
+
+### Stop the Application:
+
+Press `Ctrl+C` in the terminal where `docker-compose` is running.
+
+### Access the Application:
+
+-   **Main Web UI:** `http://localhost:8000/`
+    
+-   **Analytics Dashboard:** `http://localhost:8000/analytics`
+    
+-   **API Docs (Swagger):** `http://localhost:8000/docs`
 
 ---
+## 📖 API Endpoint Documentation
 
-## ✅ Self-Check Before Submission
+All endpoints are available to test at the **`http://localhost:8000/docs`** interactive UI.
 
-- [ ] Can upload and process PDFs
-- [ ] Query endpoint returns relevant answers
-- [ ] Citations include paper name + section/page
-- [ ] All 5 papers successfully indexed
-- [ ] Tested with queries from `test_queries.json`
-- [ ] API returns proper error messages
-- [ ] README has complete setup instructions
-- [ ] No hardcoded paths or credentials
-- [ ] Code is clean and commented
-- [ ] Logs to console/file
+### Main Endpoints
 
+-   `GET /`: Serves the main web UI.
+    
+-   `GET /analytics`: Serves the analytics dashboard.
+    
+-   `POST /api/papers/upload`: Uploads a single PDF paper.
+    
+    -   **Body:** `multipart/form-data`
+        
+-   `POST /api/query`: Asks a question to the RAG pipeline.
+    
+    -   **Body (JSON):** `{ "question": "string", "top_k": int, "paper_ids": [string] }`
+        
+-   `GET /api/papers`: Returns a JSON list of all uploaded papers.
+    
+-   `GET /api/papers/{paper_id}`: Returns metadata for a single paper.
+    
+    -   **Parameter:** `paper_id` (string).
+        
+-   `DELETE /api/papers/{paper_id}`: Deletes a paper from MongoDB and Qdrant.
+    
+    -   **Parameter:** `paper_id` (string).
+        
+-   `GET /api/queries/history`: Returns a JSON list of the most recent queries.
+    
+-   `GET /api/analytics/popular`: Returns a JSON list of the most frequently asked questions.
 ---
+## 💻 Example `curl` Commands
 
-## 🎯 Evaluation Criteria
+### 1. Upload a Paper
 
-| Category | Weight | Key Points |
-|----------|--------|------------|
-| **Functionality** | 35% | Features work, edge cases handled |
-| **RAG Quality** | 25% | Relevant retrieval, accurate answers, citations |
-| **Code Quality** | 20% | Clean, modular, error handling |
-| **Documentation** | 10% | Clear setup, architecture explained |
-| **API Design** | 10% | RESTful, proper validation |
-| **Bonus** | +15% | Tests, Docker, UI, extras |
-
-**Total**: 100 points + 15 bonus = 115 possible
-
-### Scoring:
-- **90+**: Exceptional - Strong hire ⭐
-- **75-89**: Good - Hire with mentoring ✅
-- **60-74**: Borderline - Discussion needed ⚠️
-- **<60**: Does not meet requirements ❌
-
----
-
-## 🏆 Bonus Features (Optional)
-
-Impress us with:
-- ✨ **Docker Compose** - One command setup
-- 🧪 **Unit Tests** - >60% coverage
-- 🎨 **Simple Web UI** - Upload & query interface
-- 🔄 **Multi-paper Compare** - Side-by-side analysis
-- ⚡ **Caching** - Speed up repeat queries
-- 📊 **Analytics Dashboard** - Query insights
-- 🔒 **Authentication** - Basic API keys
-- 📝 **Export Results** - Save as PDF/Markdown
-
----
-
-## ⏱️ Timeline
-
-**Recommended**: 3 daus
-
-- **Day 1**: Setup + PDF processing + Qdrant integration
-- **Day 2**: Database schema + embeddings + basic API
-- **Day 3**: RAG pipeline + LLM integration
-- **Day 4**: Testing + documentation + refinement
-- **Day 5**: Bonus features + final polish
-
-**Submission Deadline**: [31st October 2025]
-
----
-
-## 📨 How to Submit
-
-1. **Push your code** to your fork
-2. **Create Pull Request** to this repo's `master` branch
-3. **Fill out PR template** completely
-4. **Wait for review** (we'll respond within 3 business days)
-
-Detailed submission guide: See [SUBMISSION_GUIDE.md](SUBMISSION_GUIDE.md)
-
-Detailed Pull request guide: See [PULL_REQUEST_TEMPLATE.md]()
-
----
-
-## ❓ Need Help?
-
-**Technical Questions**:
-- Open an issue with `question` label
-- We respond within 24 hours (weekdays)
-
-**Submission Issues**:
-- Check [SUBMISSION_GUIDE.md](SUBMISSION_GUIDE.md)
-- Check [PULL_REQUEST_TEMPLATE.md](PULL_REQUEST_TEMPLATE.md)
-- Email: [ishmam.abid5422@gmail.com]
-
-**Clarifications**:
-- Don't assume - ask!
-- We prefer over-communication
-
----
-
-## 🎓 What Happens After Submission?
-
-1. ✅ **Code Review** (2-3 days)
-   - Automated tests run
-   - Manual code review
-   - Documentation check
-
-2. 📞 **Technical Interview** (1 hour)
-   - Discuss your solution
-   - Architecture deep-dive
-   - Potential improvements
-   - Scaling scenarios
-
-3. 🎉 **Decision** (within 1 week)
-
----
-
-## 🌟 Tips for Success
-
-**DO**:
-- ✅ Start simple, then enhance
-- ✅ Test with provided papers/queries
-- ✅ Write clear documentation
-- ✅ Handle errors gracefully
-- ✅ Explain your decisions
-- ✅ Ask questions if unclear
-
-**DON'T**:
-- ❌ Hardcode credentials
-- ❌ Copy-paste without understanding
-- ❌ Skip error handling
-- ❌ Ignore the test dataset
-- ❌ Submit without testing
-- ❌ Overcomplicate unnecessarily
-
----
-
-## 📚 Helpful Resources
-
-- [Qdrant Documentation](https://qdrant.tech/documentation/)
-- [Ollama Documentation](https://ollama.ai/docs)
-- [LangChain RAG Guide](https://python.langchain.com/docs/use_cases/question_answering/)
-- [FastAPI Tutorial](https://fastapi.tiangolo.com/tutorial/)
-- [Sentence Transformers](https://www.sbert.net/)
-
----
-
-## 🤝 Good Luck!
-
-We're excited to see your solution! This assessment reflects real work you'd do as a Junior AI Engineer on our team. Show us your problem-solving skills, code quality, and passion for AI.
-
-Remember: We're not looking for perfection - we're looking for potential, clear thinking, and solid fundamentals.
-
-**Questions? Open an issue!**
-**Ready? Fork and start building!** 🚀
-
----
+(Assumes `paper_1.pdf` is in a `sample_papers` directory)
+```
+curl -X 'POST' \
+  'http://localhost:8000/api/papers/upload' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: multipart/form-data' \
+  -F 'file=@sample_papers/paper_1.pdf;type=application/pdf'
+  ```
+  ### 2. Query a Paper
+  ```
+  curl -X 'POST' \
+  'http://localhost:8000/api/query' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "question": "What are the two major sustainability issues of blockchain?",
+    "top_k": 3
+  }'
+  ```
+  ### 3. List All Papers
+  ```
+  curl -X 'GET' \
+  'http://localhost:8000/api/papers' \
+  -H 'accept: application/json'
+  ```
+ ### 4. Get Query History
+ ```
+ curl -X 'GET' \
+  'http://localhost:8000/api/queries/history' \
+  -H 'accept: application/json'
+  ```
+  ### 5. Get Popular Topics
+  ```
+  curl -X 'GET' \
+  'http://localhost:8000/api/analytics/popular' \
+  -H 'accept: application/json'
+  ````
+  

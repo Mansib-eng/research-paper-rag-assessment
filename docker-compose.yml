@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  # 1. MongoDB Service
+  mongo_rag:
+    image: mongo
+    container_name: mongo_rag
+    ports:
+      - "27017:27017" # Map port 27017 on host to 27017 in container
+    volumes:
+      - mongo_data:/data/db # Persist data in a Docker volume
+    restart: always
+
+  # 2. Qdrant Service
+  qdrant_rag:
+    image: qdrant/qdrant:latest
+    container_name: qdrant_rag
+    ports:
+      - "6333:6333" # Map port 6333 on host to 6333 in container
+    volumes:
+      - qdrant_data:/qdrant/storage # Persist data in a Docker volume
+    restart: always
+
+  # 3. FastAPI Application Service
+  fastapi_app:
+    build: . # Build the image from the Dockerfile in the current directory
+    container_name: fastapi_app_rag
+    ports:
+      - "8000:8000" # Map port 8000 on host to 8000 in container
+    env_file:
+      - .env # Pass all our .env variables to the container
+    depends_on:
+      - mongo_rag # Don't start this app until mongo is ready
+      - qdrant_rag # Don't start this app until qdrant is ready
+    restart: on-failure
+
+volumes:
+  mongo_data:
+  qdrant_data:

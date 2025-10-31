@@ -1,0 +1,28 @@
+# --- Environment Files ---
+# Ignore all .env files, including .env and .env.test
+.env
+
+# --- Python ---
+# Ignore the virtual environment folder
+venv/
+.venv/
+
+# --- Python Cache ---
+# Ignore cache folders and compiled files
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# --- Temporary Files ---
+# Ignore the folder for temporary PDF uploads
+temp_uploads/
+
+# --- Files to Ignore (Present in your project but not in the target) ---
+sample_papers/
+PULL_REQUEST.md
+pytest.ini
+SUBMISSION_GUIDE.md
+
+# --- Common OS-specific files ---
+.DS_Store
+Thumbs.db

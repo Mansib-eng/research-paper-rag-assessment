@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research Paper Assistant</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Research Paper Assistant</h1>
+        
+        <a href="/analytics" class="nav-link">View Analytics Dashboard &rarr;</a>
+        <div class="card">
+            <h2>Upload Paper</h2>
+            <form id="upload-form">
+                <input type="file" id="file-input" name="file" accept=".pdf" required>
+                <button type="submit">Upload</button>
+            </form>
+            <div id="upload-status" class="status"></div>
+        </div>
+
+        <div class="card">
+            <h2>Query Papers</h2>
+            <form id="query-form">
+                <textarea id="question-input" name="question" placeholder="What are the two major sustainability issues of blockchain?" required></textarea>
+                <button type="submit">Query</button>
+            </form>
+            <div id="query-status" class="status"></div>
+            <div id="query-result" class="result-card" style="display:none;">
+                <h3>Answer</h3>
+                <p id="answer-text"></p>
+                <h4>Sources</h4>
+                <ul id="citations-list"></ul>
+            </div>
+        </div>
+    </div>
+    <script src="/static/script.js"></script>
+</body>
+</html>
